@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { CognitoLoginPage } from './CognitoLoginPage';
 import { UserRole } from '../types/auth';
 import { MOCK_USERS, ROLE_CONFIGS } from '../utils/rbac';
 import {
@@ -21,7 +22,13 @@ import {
   User,
 } from 'lucide-react';
 
+/** Sistema real: login pelo Cognito. Demonstração: login simulado com perfis fictícios. */
 export const LoginPage: React.FC = () => {
+  const { isDemoMode } = useAuth();
+  return isDemoMode ? <DemoLoginPage /> : <CognitoLoginPage />;
+};
+
+const DemoLoginPage: React.FC = () => {
   const { login, quickLogin } = useAuth();
   const [email, setEmail] = useState('admin@ohb.med.br');
   const [password, setPassword] = useState('admin123');

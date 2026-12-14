@@ -18,6 +18,11 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // npm run dev:server: a API Quarkus fica na MESMA origem (localhost:3000/api), como no CloudFront.
+      // O Host original é mantido para o Quarkus montar a URL de retorno do login do Cognito.
+      proxy: {
+        '/api': { target: 'http://localhost:8080', changeOrigin: false },
+      },
     },
   };
 });

@@ -14,22 +14,29 @@ Para ler o manual passo a passo de como operar o sistema (cadastro, câmara, age
 
 ## 🚀 Início Rápido
 
-### Backend (Quarkus + H2 Local / PostgreSQL)
-```bash
-cd backend
-./mvnw quarkus:dev
-```
-- API REST: `http://localhost:8080`
-- Swagger UI: `http://localhost:8080/q/swagger-ui`
-- H2 Console: `http://localhost:8082`
-
-### 📦 Coleção do Postman (Testes de API com 1-Click)
-- Importe o arquivo **[`clinica_ohb_postman_collection.json`](clinica_ohb_postman_collection.json)** diretamente no Postman ou Insomnia.
-- A coleção possui variáveis automáticas (`{{patientId}}`, `{{sessionId}}`, `{{appointmentId}}`) que são salvas dinamicamente ao criar registros!
-
-### Frontend (React + Vite)
+### Só as telas, sem backend (modo demonstração)
 ```bash
 npm install
-npm run dev
+npm run dev          # http://localhost:3000 — 50 pacientes fictícios, login simulado
 ```
-- Interface Web: `http://localhost:3000`
+
+### Sistema real (login Cognito + backend)
+Pré-requisito: um user pool Cognito de desenvolvimento e o arquivo `backend/.env`. Veja [docs/operacao/cognito.md](docs/operacao/cognito.md).
+```bash
+cd backend && ./mvnw quarkus:dev     # API em :8080 (Swagger: /q/swagger-ui, H2: localhost:8082)
+npm run dev:server                   # outro terminal: http://localhost:3000 (proxy /api → :8080)
+```
+
+### Testes
+```bash
+npm test                             # frontend (Vitest)
+cd backend && ./mvnw test            # backend (inclui testes de segurança, sem precisar do Cognito)
+```
+
+### 📦 Coleção do Postman
+A API exige login: a coleção [`clinica_ohb_postman_collection.json`](clinica_ohb_postman_collection.json) precisa do cookie
+`q_session` de uma sessão aberta no navegador e do cabeçalho `X-Requested-With: JavaScript` nas alterações.
+
+## 🔐 Acesso dos funcionários
+- [Guia de acesso (funcionários)](docs/guia-acesso-funcionarios.md)
+- [Manual do administrador do Cognito](docs/operacao/cognito.md)

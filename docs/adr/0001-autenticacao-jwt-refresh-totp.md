@@ -1,6 +1,7 @@
 # ADR 0001 — Autenticação com access token JWT, refresh token rotativo e 2FA TOTP
 
-- **Status:** Proposto (aguardando decisões em "Pontos em aberto")
+- **Status:** Substituído pelo [ADR 0003](0003-login-amazon-cognito.md) quanto à implementação (o time escolheu o Amazon Cognito).
+  Os princípios de segurança abaixo continuam como referência.
 - **Data:** 14/12/2026
 - **Versão alvo:** v0.2.0
 - **Substitui:** autenticação simulada no front-end (ver [ARQUITETURA.md §6](../ARQUITETURA.md))

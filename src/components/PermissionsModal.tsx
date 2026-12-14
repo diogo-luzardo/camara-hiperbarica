@@ -33,6 +33,7 @@ export const PermissionsModal: React.FC<PermissionsModalProps> = ({ isOpen, onCl
     rolePermissions,
     toggleRolePermission,
     resetRolePermissions,
+    isDemoMode,
   } = useAuth();
 
   if (!isOpen) return null;
@@ -92,6 +93,8 @@ export const PermissionsModal: React.FC<PermissionsModalProps> = ({ isOpen, onCl
           </button>
         </div>
 
+        {isDemoMode ? (
+        <>
         {/* Sub-header banner: Strict vs Permissive mode toggle */}
         <div className="bg-slate-50 border-b border-slate-200 p-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 max-w-2xl">
@@ -211,6 +214,20 @@ export const PermissionsModal: React.FC<PermissionsModalProps> = ({ isOpen, onCl
           </div>
         </div>
 
+        </>
+        ) : (
+          <div className="bg-slate-50 border-b border-slate-200 p-4 sm:px-6 flex items-start gap-2.5 text-xs text-slate-700">
+            <Info className="w-4 h-4 text-cyan-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-slate-900">Permissões aplicadas pelo servidor (somente leitura)</p>
+              <p className="text-slate-600">
+                Cada funcionário recebe o perfil pelo grupo em que está no Amazon Cognito. Para mudar o perfil de alguém,
+                o administrador altera o grupo do usuário no Cognito; a matriz abaixo mostra o que cada perfil pode fazer.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Modal Scrollable Content: Permissions Matrix */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           {/* Profiles Description Cards */}
@@ -328,6 +345,7 @@ export const PermissionsModal: React.FC<PermissionsModalProps> = ({ isOpen, onCl
                                 <button
                                   type="button"
                                   onClick={() => toggleRolePermission(r, perm.key)}
+                                  disabled={!isDemoMode}
                                   title={`${has ? 'Revogar' : 'Liberar'} "${perm.label}" para ${cfg.label} (Clique para alterar)`}
                                   className={`group/btn relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-400 select-none ${
                                     has

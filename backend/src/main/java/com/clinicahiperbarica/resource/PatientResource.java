@@ -1,5 +1,7 @@
 package com.clinicahiperbarica.resource;
 
+import com.clinicahiperbarica.security.Permissions;
+import io.quarkus.security.PermissionsAllowed;
 import com.clinicahiperbarica.model.Patient;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
@@ -33,6 +35,7 @@ public class PatientResource {
     }
 
     @GET
+    @PermissionsAllowed(Permissions.PATIENTS_VIEW)
     public List<Patient> listAll(@QueryParam("search") String search) {
         if (search != null && !search.trim().isEmpty()) {
             String pattern = "%" + search.trim().toLowerCase() + "%";
@@ -46,6 +49,7 @@ public class PatientResource {
 
     @GET
     @Path("/{id}")
+    @PermissionsAllowed(Permissions.PATIENTS_VIEW)
     public Response getById(@PathParam("id") UUID id) {
         Patient patient = Patient.findById(id);
         if (patient == null || patient.deletedAt != null) {
@@ -56,6 +60,7 @@ public class PatientResource {
 
     @GET
     @Path("/ohb/{registroOHB}")
+    @PermissionsAllowed(Permissions.PATIENTS_VIEW)
     public Response getByRegistroOHB(@PathParam("registroOHB") String registroOHB) {
         Patient patient = Patient.findByRegistroOHB(registroOHB);
         if (patient == null) {
@@ -66,6 +71,7 @@ public class PatientResource {
 
     @POST
     @Transactional
+    @PermissionsAllowed({ Permissions.PATIENTS_CREATE, Permissions.PATIENTS_EDIT })
     public Response create(Patient patient) {
         if (patient.registroOHB == null || patient.registroOHB.trim().isEmpty()) {
             return Response.status(Response.Status.BAD_REQUEST)
@@ -114,6 +120,7 @@ public class PatientResource {
     @PUT
     @Path("/{id}")
     @Transactional
+    @PermissionsAllowed(Permissions.PATIENTS_EDIT)
     public Response update(@PathParam("id") UUID id, Patient updatedData) {
         Patient patient = Patient.findById(id);
         if (patient == null || patient.deletedAt != null) {
@@ -185,6 +192,7 @@ public class PatientResource {
     @DELETE
     @Path("/{id}")
     @Transactional
+    @PermissionsAllowed(Permissions.PATIENTS_DELETE)
     public Response delete(@PathParam("id") UUID id) {
         Patient patient = Patient.findById(id);
         if (patient == null || patient.deletedAt != null) {

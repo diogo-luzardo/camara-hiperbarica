@@ -1,0 +1,170 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Clinica OHB - Amazon Cognito (plano Essentials): login por e-mail e senha com 2FA TOTP obrigatorio,
+  4 grupos de perfil e app client confidencial usado pelo backend Quarkus (Authorization Code + PKCE).
+  Crie uma pilha por ambiente (dev e prod). Passo a passo: docs/operacao/cognito.md
+
+Parameters:
+  Ambiente:
+    Type: String
+    AllowedValues: [dev, prod]
+    Default: dev
+    Description: Ambiente desta pilha.
+  DominioPrefixo:
+    Type: String
+    AllowedPattern: '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$'
+    Description: Prefixo unico do dominio de login (ex. clinica-ohb-dev). Vira https://PREFIXO.auth.REGIAO.amazoncognito.com
+  UrlAplicacao:
+    Type: String
+    AllowedPattern: '^https?://[^/]+$'
+    Description: Endereco do sistema, sem barra no final (dev = http://localhost:3000, prod = https://sistema.suaclinica.com.br)
+
+Resources:
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Sub clinica-ohb-${Ambiente}
+      UserPoolTier: ESSENTIALS
+      DeletionProtection: ACTIVE
+      UsernameAttributes: [email]
+      UsernameConfiguration:
+        CaseSensitive: false
+      AutoVerifiedAttributes: [email]
+      # 2FA obrigatorio para todos, somente aplicativo autenticador (TOTP). Sem SMS (custo e risco de SIM swap).
+      MfaConfiguration: 'ON'
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      # Somente o administrador cria contas (sem auto-cadastro)
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+        InviteMessageTemplate:
+          EmailSubject: Seu acesso ao sistema da Clinica OHB
+          EmailMessage: !Sub >-
+            Ola! Seu acesso ao sistema da clinica foi criado.<br><br>
+            Endereco: ${UrlAplicacao}<br>
+            Usuario: {username}<br>
+            Senha provisoria: {####}<br><br>
+            A senha provisoria vale por 3 dias. No primeiro acesso voce vai criar a sua senha
+            e cadastrar o aplicativo autenticador no celular. Consulte o Guia de Acesso.
+      # NIST SP 800-63B: tamanho minimo, sem regras de composicao forcada
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: false
+          RequireUppercase: false
+          RequireNumbers: false
+          RequireSymbols: false
+          TemporaryPasswordValidityDays: 3
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      Schema:
+        - Name: cargo
+          AttributeDataType: String
+          Mutable: true
+          StringAttributeConstraints: { MinLength: '0', MaxLength: '100' }
+        - Name: registro_prof
+          AttributeDataType: String
+          Mutable: true
+          StringAttributeConstraints: { MinLength: '0', MaxLength: '50' }
+        - Name: departamento
+          AttributeDataType: String
+          Mutable: true
+          StringAttributeConstraints: { MinLength: '0', MaxLength: '100' }
+
+  # Perfis do sistema (claim cognito:groups). A precedencia so desempata a exibicao.
+  GrupoAdministrador:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: administrador
+      Description: Administrador geral - acesso total
+      Precedence: 1
+  GrupoAdministrativo:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: administrativo
+      Description: Recepcao e administrativo - cadastro, agenda e acervo
+      Precedence: 2
+  GrupoOperacional:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: operacional
+      Description: Enfermagem e operacao da camara - sessoes e SAE
+      Precedence: 3
+  GrupoFinanceiro:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: financeiro
+      Description: Faturamento e convenios
+      Precedence: 4
+
+  # App client confidencial: o segredo fica so no backend.
+  AppClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: !Sub clinica-ohb-web-${Ambiente}
+      GenerateSecret: true
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs:
+        - !Sub ${UrlAplicacao}/api/auth/login
+      LogoutURLs:
+        - !Sub ${UrlAplicacao}/
+      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AuthSessionValidity: 5
+      # Tokens curtos: um desligamento ou troca de perfil vale em ate 15 minutos.
+      # O refresh token limita a sessao a um turno (12 h); o frontend encerra apos 30 min sem uso.
+      AccessTokenValidity: 15
+      IdTokenValidity: 15
+      RefreshTokenValidity: 12
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: hours
+      ReadAttributes:
+        - email
+        - email_verified
+        - name
+        - custom:cargo
+        - custom:registro_prof
+        - custom:departamento
+
+  # Tela de login gerenciada (versao 2, em portugues via ?lang=pt-BR enviado pelo backend)
+  Dominio:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Ref DominioPrefixo
+      ManagedLoginVersion: 2
+
+  VisualLogin:
+    Type: AWS::Cognito::ManagedLoginBranding
+    DependsOn: Dominio
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientId: !Ref AppClient
+      UseCognitoProvidedValues: true
+
+Outputs:
+  CognitoIssuerUrl:
+    Description: Valor de COGNITO_ISSUER_URL
+    Value: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+  CognitoClientId:
+    Description: Valor de COGNITO_CLIENT_ID (o segredo fica no console do Cognito, App client, Client secret)
+    Value: !Ref AppClient
+  CognitoDomainUrl:
+    Description: Valor de COGNITO_DOMAIN_URL
+    Value: !Sub https://${DominioPrefixo}.auth.${AWS::Region}.amazoncognito.com
+  UserPoolId:
+    Value: !Ref UserPool

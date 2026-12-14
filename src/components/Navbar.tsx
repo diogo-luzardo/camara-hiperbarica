@@ -63,7 +63,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   layoutMode = 'ultrawide',
   onLayoutModeChange,
 }) => {
-  const { user, role, switchRole, logout, isStrictMode, hasPermission } = useAuth();
+  const { user, role, switchRole, logout, isStrictMode, hasPermission, isDemoMode } = useAuth();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -231,6 +231,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
 
                   {/* Switch Active Role (Fast Demo Switcher) */}
+                  {isDemoMode && (
                   <div className="py-3 border-b border-slate-800 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
@@ -265,6 +266,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   </div>
 
+                  )}
+
                   {/* Policy and Permissions Link */}
                   <div className="py-2.5 border-b border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
                     <span>Modo de Acesso:</span>
@@ -275,7 +278,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
                       }`}
                     >
-                      {isStrictMode ? 'Rigoroso (RBAC)' : 'Aberto (Permissivo)'}
+                      {!isDemoMode ? 'Protegido (Cognito + 2FA)' : isStrictMode ? 'Rigoroso (RBAC)' : 'Aberto (Permissivo)'}
                     </span>
                   </div>
 
@@ -702,13 +705,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <div className="mt-1 flex items-center gap-1.5">
                       <RoleBadge role={role} size="xs" />
                       <span className="text-[10px] text-slate-400">
-                        {isStrictMode ? 'Modo Rigoroso' : 'Modo Aberto'}
+                        {!isDemoMode ? 'Acesso protegido' : isStrictMode ? 'Modo Rigoroso' : 'Modo Aberto'}
                       </span>
                     </div>
                   </div>
                 </div>
 
                 {/* Alternador Rápido de Perfis (1 Toque) */}
+                {isDemoMode && (
                 <div className="pt-2 border-t border-slate-800/80">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
                     Trocar Perfil (Demonstração):
@@ -738,6 +742,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     })}
                   </div>
                 </div>
+                )}
               </div>
             )}
 

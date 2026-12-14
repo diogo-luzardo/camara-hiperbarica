@@ -1,13 +1,12 @@
 import { Patient, HyperbaricSession, Appointment, DigitalizedDocument, CidCatalogEntry } from '../types';
 import { MOCK_PATIENTS_50, MOCK_SESSIONS_50, MOCK_APPOINTMENTS_50, MOCK_DOCUMENTS_50 } from '../data/mockPatients50';
 import { searchLocalCids } from '../data/cidDataset';
+import { IS_DEMO } from '../config/appMode';
+import { apiFetch, apiJson, SessionExpiredError } from './apiClient';
 
-const isLocalhost =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
-// Em produção/GitHub Pages (sem backend local), desativa chamadas para localhost:8080 evitando Mixed Content
-const API_BASE = isLocalhost ? 'http://localhost:8080/api' : '';
+// Modo demonstração: tudo local, sem backend (a API exige login real).
+// Modo cognito: o ServerStorage abaixo é usado em todas as operações de dados.
+const API_BASE: string = '';
 const DB_NAME = 'ClinicaOHB_Database';
 const DB_VERSION = 1;
 const STORE_DOCS = 'digitalized_documents';
@@ -119,9 +118,146 @@ function createSampleDocSvg(title: string, subtitle: string, color: string): str
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+function mapBackendDocumentToFrontend(d: any): DigitalizedDocument {
+  return {
+    id: String(d.id),
+    registroOHB: d.registroOHB || '',
+    cpf: d.cpf || '',
+    patientId: d.patient ? String(d.patient.id) : d.patientId || undefined,
+    patientName: d.patientName || d.patient?.nome || undefined,
+    nomeMae: d.nomeMae || undefined,
+    sessionId: d.session ? String(d.session.id) : d.sessionId || undefined,
+    sessionNumber: d.session?.sessionNumber ?? d.sessionNumber,
+    titulo: d.titulo || '',
+    tipo: d.tipo || 'outro',
+    dataDocumento: d.dataDocumento || '',
+    dataUpload: d.dataUpload || '',
+    observacoes: d.observacoes || '',
+    imageUrl: d.imageUrl || '',
+    tamanhoKb: typeof d.tamanhoKb === 'number' ? d.tamanhoKb : 0,
+  };
+}
+
+function withoutServerFields<T extends Record<string, any>>(entity: T): Record<string, any> {
+  const payload: Record<string, any> = { ...entity };
+  if (!isValidUUID(payload.id)) delete payload.id;
+  delete payload.createdAt;
+  delete payload.updatedAt;
+  delete payload.deletedAt;
+  return payload;
+}
+
+/**
+ * Modo cognito: o servidor é a única fonte dos dados. Nada de paciente é gravado no navegador
+ * e erros são propagados para a tela (sem cair silenciosamente em dados fictícios).
+ */
+const ServerStorage = {
+  async getPatients(): Promise<Patient[]> {
+    const data = await apiJson<any[]>('/patients');
+    return data.map(mapBackendPatientToFrontend);
+  },
+
+  async savePatient(patient: Patient): Promise<Patient> {
+    const data = await apiJson<any>('/patients', {
+      method: 'POST',
+      body: JSON.stringify(withoutServerFields(patient)),
+    });
+    return mapBackendPatientToFrontend(data);
+  },
+
+  async deletePatient(id: string): Promise<void> {
+    await apiFetch(`/patients/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async getSessions(patientId?: string): Promise<HyperbaricSession[]> {
+    const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : '';
+    const data = await apiJson<any[]>(`/sessions${query}`);
+    return data.map(mapBackendSessionToFrontend);
+  },
+
+  async saveSession(session: HyperbaricSession): Promise<HyperbaricSession> {
+    const payload = withoutServerFields(session);
+    if (isValidUUID(session.patientId)) payload.patient = { id: session.patientId };
+    const isUpdate = isValidUUID(session.id);
+    const data = await apiJson<any>(isUpdate ? `/sessions/${session.id}` : '/sessions', {
+      method: isUpdate ? 'PUT' : 'POST',
+      body: JSON.stringify(payload),
+    });
+    return mapBackendSessionToFrontend(data);
+  },
+
+  async deleteSession(id: string): Promise<void> {
+    await apiFetch(`/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async getAppointments(): Promise<Appointment[]> {
+    const data = await apiJson<any[]>('/appointments');
+    return data.map(mapBackendAppointmentToFrontend);
+  },
+
+  async saveAppointment(appointment: Appointment): Promise<Appointment> {
+    const payload = withoutServerFields(appointment);
+    if (isValidUUID(appointment.patientId)) payload.patient = { id: appointment.patientId };
+    const isUpdate = isValidUUID(appointment.id);
+    const data = await apiJson<any>(isUpdate ? `/appointments/${appointment.id}` : '/appointments', {
+      method: isUpdate ? 'PUT' : 'POST',
+      body: JSON.stringify(payload),
+    });
+    return mapBackendAppointmentToFrontend(data);
+  },
+
+  async deleteAppointment(id: string): Promise<void> {
+    await apiFetch(`/appointments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async getAllDigitalizedDocs(): Promise<DigitalizedDocument[]> {
+    const data = await apiJson<any[]>('/documents');
+    return data.map(mapBackendDocumentToFrontend);
+  },
+
+  async saveDigitalizedDoc(doc: DigitalizedDocument): Promise<DigitalizedDocument> {
+    const data = await apiJson<any>('/documents', {
+      method: 'POST',
+      body: JSON.stringify({
+        patient: isValidUUID(doc.patientId) ? { id: doc.patientId } : undefined,
+        session: isValidUUID(doc.sessionId) ? { id: doc.sessionId } : undefined,
+        registroOHB: doc.registroOHB,
+        cpf: doc.cpf,
+        patientName: doc.patientName,
+        nomeMae: doc.nomeMae,
+        titulo: doc.titulo,
+        tipo: doc.tipo,
+        dataDocumento: doc.dataDocumento || undefined,
+        observacoes: doc.observacoes,
+        imageUrl: doc.imageUrl,
+        tamanhoKb: doc.tamanhoKb,
+      }),
+    });
+    return mapBackendDocumentToFrontend(data);
+  },
+
+  async deleteDigitalizedDoc(id: string): Promise<void> {
+    await apiFetch(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async searchCids(query: string, limit: number): Promise<CidCatalogEntry[]> {
+    try {
+      const data = await apiJson<CidCatalogEntry[]>(
+        `/cids?q=${encodeURIComponent(query)}&limit=${limit}`
+      );
+      if (Array.isArray(data) && data.length > 0) return data;
+    } catch (err) {
+      if (err instanceof SessionExpiredError) throw err;
+      // Catálogo CID é público: em falha de rede usa a cópia local
+    }
+    return searchLocalCids(query, limit);
+  },
+};
+
 export const StorageService = {
   // Reset explícito para recarregar todos os 50 pacientes e dados associados
   resetMockData(): void {
+    if (!IS_DEMO) return;
     if (typeof window === 'undefined') return;
     localStorage.setItem(STORAGE_KEYS.PATIENTS, JSON.stringify(MOCK_PATIENTS_50));
     localStorage.setItem(STORAGE_KEYS.SESSIONS, JSON.stringify(MOCK_SESSIONS_50));
@@ -131,6 +267,7 @@ export const StorageService = {
 
   // === PACIENTES ===
   async getPatients(): Promise<Patient[]> {
+    if (!IS_DEMO) return ServerStorage.getPatients();
     checkAndMigrateMockData();
     if (API_BASE) {
       try {
@@ -196,6 +333,7 @@ export const StorageService = {
   },
 
   async savePatient(patient: Patient): Promise<Patient> {
+    if (!IS_DEMO) return ServerStorage.savePatient(patient);
     // 1. Envia para o Quarkus / H2 Database
     let saved = await this.sendPatientToApi(patient);
 
@@ -227,6 +365,7 @@ export const StorageService = {
   },
 
   async deletePatient(id: string): Promise<void> {
+    if (!IS_DEMO) return ServerStorage.deletePatient(id);
     if (API_BASE && isValidUUID(id)) {
       try {
         await fetch(`${API_BASE}/patients/${id}`, { method: 'DELETE' });
@@ -257,6 +396,7 @@ export const StorageService = {
 
   // === SESSÕES OHB ===
   async getSessions(patientId?: string): Promise<HyperbaricSession[]> {
+    if (!IS_DEMO) return ServerStorage.getSessions(patientId);
     checkAndMigrateMockData();
     if (API_BASE) {
       try {
@@ -300,6 +440,7 @@ export const StorageService = {
   },
 
   async saveSession(session: HyperbaricSession): Promise<HyperbaricSession> {
+    if (!IS_DEMO) return ServerStorage.saveSession(session);
     if (API_BASE) {
       try {
         const payload: any = { ...session };
@@ -336,6 +477,7 @@ export const StorageService = {
   },
 
   async deleteSession(id: string): Promise<void> {
+    if (!IS_DEMO) return ServerStorage.deleteSession(id);
     if (API_BASE && isValidUUID(id)) {
       try {
         await fetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' });
@@ -349,6 +491,7 @@ export const StorageService = {
 
   // === AGENDAMENTOS ===
   async getAppointments(): Promise<Appointment[]> {
+    if (!IS_DEMO) return ServerStorage.getAppointments();
     checkAndMigrateMockData();
     if (API_BASE) {
       try {
@@ -387,6 +530,7 @@ export const StorageService = {
   },
 
   async saveAppointment(appointment: Appointment): Promise<Appointment> {
+    if (!IS_DEMO) return ServerStorage.saveAppointment(appointment);
     if (API_BASE) {
       try {
         const payload: any = { ...appointment };
@@ -422,6 +566,7 @@ export const StorageService = {
   },
 
   async deleteAppointment(id: string): Promise<void> {
+    if (!IS_DEMO) return ServerStorage.deleteAppointment(id);
     if (API_BASE && isValidUUID(id)) {
       try {
         await fetch(`${API_BASE}/appointments/${id}`, { method: 'DELETE' });
@@ -435,6 +580,7 @@ export const StorageService = {
 
   // === DOCUMENTOS DIGITALIZADOS (INDEXED DB + BACKEND) ===
   async getAllDigitalizedDocs(): Promise<DigitalizedDocument[]> {
+    if (!IS_DEMO) return ServerStorage.getAllDigitalizedDocs();
     try {
       const db = await openIndexedDB();
       return new Promise((resolve, reject) => {
@@ -459,6 +605,7 @@ export const StorageService = {
   },
 
   async saveDigitalizedDoc(doc: DigitalizedDocument): Promise<DigitalizedDocument> {
+    if (!IS_DEMO) return ServerStorage.saveDigitalizedDoc(doc);
     const db = await openIndexedDB();
     const record: DigitalizedDocument = {
       ...doc,
@@ -499,6 +646,7 @@ export const StorageService = {
   },
 
   async deleteDigitalizedDoc(id: string): Promise<void> {
+    if (!IS_DEMO) return ServerStorage.deleteDigitalizedDoc(id);
     if (API_BASE && isValidUUID(id)) {
       try {
         await fetch(`${API_BASE}/documents/${id}`, { method: 'DELETE' });
@@ -592,6 +740,7 @@ export const StorageService = {
   },
 
   async searchCids(query: string, limit: number = 10): Promise<CidCatalogEntry[]> {
+    if (!IS_DEMO) return ServerStorage.searchCids(query, limit);
     if (API_BASE) {
       try {
         const response = await fetch(
