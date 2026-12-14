@@ -85,8 +85,10 @@ export const ROLE_CONFIGS: Record<UserRole, RoleConfig> = {
     badgeText: 'text-emerald-800',
     borderColor: 'border-emerald-300',
     colorHex: '#059669',
+    // sessions:view: o faturamento é calculado por sessão realizada (igual ao backend, Permissions.java)
     defaultPermissions: [
       'patients:view',
+      'sessions:view',
       'appointments:view',
       'finance:view',
       'finance:edit',

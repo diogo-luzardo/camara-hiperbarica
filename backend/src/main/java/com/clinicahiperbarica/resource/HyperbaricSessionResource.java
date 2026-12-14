@@ -1,5 +1,7 @@
 package com.clinicahiperbarica.resource;
 
+import com.clinicahiperbarica.security.Permissions;
+import io.quarkus.security.PermissionsAllowed;
 import com.clinicahiperbarica.model.HyperbaricSession;
 import com.clinicahiperbarica.model.Patient;
 import jakarta.transaction.Transactional;
@@ -16,6 +18,7 @@ import java.util.UUID;
 public class HyperbaricSessionResource {
 
     @GET
+    @PermissionsAllowed(Permissions.SESSIONS_VIEW)
     public List<HyperbaricSession> list(
         @QueryParam("patientId") UUID patientId,
         @QueryParam("registroOHB") String registroOHB,
@@ -36,6 +39,7 @@ public class HyperbaricSessionResource {
 
     @GET
     @Path("/{id}")
+    @PermissionsAllowed(Permissions.SESSIONS_VIEW)
     public Response getById(@PathParam("id") UUID id) {
         HyperbaricSession session = HyperbaricSession.findById(id);
         if (session == null || session.deletedAt != null) {
@@ -46,6 +50,7 @@ public class HyperbaricSessionResource {
 
     @POST
     @Transactional
+    @PermissionsAllowed({ Permissions.SESSIONS_CREATE, Permissions.SESSIONS_EDIT })
     public Response create(HyperbaricSession session) {
         if (session.patient == null || session.patient.id == null) {
             return Response.status(Response.Status.BAD_REQUEST)
@@ -87,6 +92,7 @@ public class HyperbaricSessionResource {
     @PUT
     @Path("/{id}")
     @Transactional
+    @PermissionsAllowed(Permissions.SESSIONS_EDIT)
     public Response update(@PathParam("id") UUID id, HyperbaricSession updatedData) {
         HyperbaricSession session = HyperbaricSession.findById(id);
         if (session == null || session.deletedAt != null) {
@@ -142,6 +148,7 @@ public class HyperbaricSessionResource {
     @DELETE
     @Path("/{id}")
     @Transactional
+    @PermissionsAllowed(Permissions.SESSIONS_DELETE)
     public Response delete(@PathParam("id") UUID id) {
         HyperbaricSession session = HyperbaricSession.findById(id);
         if (session == null || session.deletedAt != null) {

@@ -1,5 +1,7 @@
 package com.clinicahiperbarica.resource;
 
+import com.clinicahiperbarica.security.Permissions;
+import io.quarkus.security.PermissionsAllowed;
 import com.clinicahiperbarica.model.Appointment;
 import com.clinicahiperbarica.model.Patient;
 import jakarta.transaction.Transactional;
@@ -16,6 +18,7 @@ import java.util.UUID;
 public class AppointmentResource {
 
     @GET
+    @PermissionsAllowed(Permissions.APPOINTMENTS_VIEW)
     public List<Appointment> list(
         @QueryParam("data") String dataStr,
         @QueryParam("patientId") UUID patientId
@@ -32,6 +35,7 @@ public class AppointmentResource {
 
     @GET
     @Path("/{id}")
+    @PermissionsAllowed(Permissions.APPOINTMENTS_VIEW)
     public Response getById(@PathParam("id") UUID id) {
         Appointment appointment = Appointment.findById(id);
         if (appointment == null || appointment.deletedAt != null) {
@@ -42,6 +46,7 @@ public class AppointmentResource {
 
     @POST
     @Transactional
+    @PermissionsAllowed({ Permissions.APPOINTMENTS_CREATE, Permissions.APPOINTMENTS_EDIT })
     public Response create(Appointment appointment) {
         if (appointment.patient == null || appointment.patient.id == null) {
             return Response.status(Response.Status.BAD_REQUEST)
@@ -78,6 +83,7 @@ public class AppointmentResource {
     @PUT
     @Path("/{id}")
     @Transactional
+    @PermissionsAllowed(Permissions.APPOINTMENTS_EDIT)
     public Response update(@PathParam("id") UUID id, Appointment updatedData) {
         Appointment appointment = Appointment.findById(id);
         if (appointment == null || appointment.deletedAt != null) {
@@ -103,6 +109,7 @@ public class AppointmentResource {
     @DELETE
     @Path("/{id}")
     @Transactional
+    @PermissionsAllowed(Permissions.APPOINTMENTS_DELETE)
     public Response delete(@PathParam("id") UUID id) {
         Appointment appointment = Appointment.findById(id);
         if (appointment == null || appointment.deletedAt != null) {

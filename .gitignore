@@ -6,6 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+!.env.demo
+!.env.server
 /data/
 !src/data/
 backend/data/

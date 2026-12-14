@@ -9,7 +9,7 @@ Idioma do domínio, da UI e da documentação: **português (BR)**.
 - Manual do operador: `DOCUMENTACAO.md`
 
 ## Comandos
-- Frontend: `npm run dev` (porta 3000) · `npm test` · `npm run lint` (tsc)
+- Frontend: `npm run dev` (demonstração, sem backend) · `npm run dev:server` (sistema real, proxy /api → :8080) · `npm test` · `npm run lint` (tsc)
 - Backend: `cd backend; .\mvnw.cmd quarkus:dev` (porta 8080, Swagger em `/q/swagger-ui`) · `.\mvnw.cmd test`
 
 ## Regras
@@ -17,4 +17,7 @@ Idioma do domínio, da UI e da documentação: **português (BR)**.
 - Prontuário nunca é apagado fisicamente: usar soft delete (`deleted_at`).
 - Toda leitura de dados do front passa por `src/services/storage.ts`.
 - Conventional Commits; registrar mudanças em `CHANGELOG.md` → `[Não lançado]`.
-- A autenticação atual (`AuthContext.tsx`, `MOCK_USERS`) é simulada: não usar como referência de segurança.
+- Login real = Amazon Cognito via backend (ADR 0003). Todo endpoint novo em `/api` precisa de `@PermissionsAllowed` e de teste em `SecurityTest`.
+- Nova permissão: adicionar em `Permissions.java` **e** em `src/utils/rbac.ts` + `src/types/auth.ts`.
+- `MOCK_USERS`, troca de perfil e matriz editável só existem no modo demo (`IS_DEMO`). Nunca gravar dados de paciente no navegador no modo cognito.
+- Alterações (POST/PUT/DELETE) do frontend devem passar por `apiClient` (cabeçalho `X-Requested-With`).

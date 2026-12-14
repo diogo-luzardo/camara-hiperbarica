@@ -19,7 +19,7 @@ public class H2ConsoleInitializer {
     void onStart(@Observes StartupEvent ev) {
         if (LaunchMode.current() == LaunchMode.DEVELOPMENT) {
             try {
-                webServer = Server.createWebServer("-web", "-webAllowOthers", "-webPort", "8082").start();
+                webServer = Server.createWebServer("-web", "-webPort", "8082").start();
                 LOG.infof("✅ H2 Web Console iniciado com sucesso! Acesse no navegador: http://localhost:8082");
             } catch (SQLException e) {
                 LOG.warnf("H2 Web Console já está em execução ou não pode ser iniciado na porta 8082: %s", e.getMessage());

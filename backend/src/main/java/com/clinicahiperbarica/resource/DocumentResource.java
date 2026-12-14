@@ -1,5 +1,7 @@
 package com.clinicahiperbarica.resource;
 
+import com.clinicahiperbarica.security.Permissions;
+import io.quarkus.security.PermissionsAllowed;
 import com.clinicahiperbarica.dto.UploadRequest;
 import com.clinicahiperbarica.dto.UploadResponse;
 import com.clinicahiperbarica.model.DigitalizedDocument;
@@ -23,6 +25,7 @@ public class DocumentResource {
     S3StorageService s3StorageService;
 
     @GET
+    @PermissionsAllowed(Permissions.VAULT_VIEW)
     public List<DigitalizedDocument> list(
         @QueryParam("patientId") UUID patientId,
         @QueryParam("sessionId") UUID sessionId,
@@ -42,6 +45,7 @@ public class DocumentResource {
 
     @GET
     @Path("/{id}")
+    @PermissionsAllowed(Permissions.VAULT_VIEW)
     public Response getById(@PathParam("id") UUID id) {
         DigitalizedDocument document = DigitalizedDocument.findById(id);
         if (document == null || document.deletedAt != null) {
@@ -55,6 +59,7 @@ public class DocumentResource {
      */
     @POST
     @Path("/presigned-upload-url")
+    @PermissionsAllowed(Permissions.VAULT_UPLOAD)
     public Response getPresignedUploadUrl(UploadRequest request) {
         String registroOHB = "geral";
         if (request.patientId != null) {
@@ -77,6 +82,7 @@ public class DocumentResource {
      */
     @POST
     @Transactional
+    @PermissionsAllowed(Permissions.VAULT_UPLOAD)
     public Response create(DigitalizedDocument document) {
         if (document.patient != null && document.patient.id != null) {
             Patient patient = Patient.findById(document.patient.id);
@@ -116,6 +122,7 @@ public class DocumentResource {
     @DELETE
     @Path("/{id}")
     @Transactional
+    @PermissionsAllowed(Permissions.VAULT_DELETE)
     public Response delete(@PathParam("id") UUID id) {
         DigitalizedDocument document = DigitalizedDocument.findById(id);
         if (document == null || document.deletedAt != null) {

@@ -1,5 +1,10 @@
 package com.clinicahiperbarica.resource;
 
+import com.clinicahiperbarica.security.RolePermissionAugmentor;
+import io.quarkus.test.security.TestSecurity;
+import io.restassured.RestAssured;
+import io.restassured.filter.Filter;
+import org.junit.jupiter.api.BeforeAll;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.MethodOrderer;
@@ -13,7 +18,14 @@ import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 
 @QuarkusTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@TestSecurity(user = "admin.teste@ohb.med.br", roles = "administrador", augmentors = RolePermissionAugmentor.class)
 public class DocumentResourceTest {
+
+    @BeforeAll
+    static void cabecalhoCsrf() {
+        Filter csrf = (req, res, ctx) -> { req.header("X-Requested-With", "JavaScript"); return ctx.next(req, res); };
+        RestAssured.replaceFiltersWith(csrf);
+    }
 
     private static String patientId;
     private static String registroOHB;

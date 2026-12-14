@@ -17,9 +17,25 @@ import { StorageService } from './services/storage';
 import { Patient, HyperbaricSession, Appointment, DigitalizedDocument } from './types';
 import { Lock, ShieldCheck, ArrowRight } from 'lucide-react';
 import { ScannedPage } from './components/CameraScannerModal';
+import { ApiError, SessionExpiredError } from './services/apiClient';
 
 function MainClinicApp() {
-  const { isAuthenticated, canAccessView, role, switchRole } = useAuth();
+  const { isAuthenticated, canAccessView, role, switchRole, hasPermission, isDemoMode } = useAuth();
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  // Erros da API (ex.: perfil sem permissão) aparecem num aviso, em vez de falhar em silêncio
+  useEffect(() => {
+    const onRejection = (event: PromiseRejectionEvent) => {
+      if (event.reason instanceof SessionExpiredError) {
+        event.preventDefault(); // o AuthContext já leva à tela de login
+      } else if (event.reason instanceof ApiError) {
+        event.preventDefault();
+        setServerError(event.reason.message);
+      }
+    };
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => window.removeEventListener('unhandledrejection', onRejection);
+  }, []);
   const [activeView, setActiveView] = useState<AppNavView>('pacientes');
   const [layoutMode, setLayoutMode] = useState<LayoutWidthMode>(() => {
     const saved = localStorage.getItem('ohb_layout_mode');
@@ -64,19 +80,24 @@ function MainClinicApp() {
   }, [isAuthenticated]);
 
   const loadAllData = async () => {
-    try {
-      const p = await StorageService.getPatients();
-      const s = await StorageService.getSessions();
-      const a = await StorageService.getAppointments();
-      setPatients(p);
-      setSessions(s);
-      setAppointments(a);
-
-      const docs = await StorageService.getAllDigitalizedDocs();
-      setDocuments(docs);
-    } catch (e) {
-      console.error('Erro ao carregar dados do sistema:', e);
-    }
+    // Cada perfil carrega apenas o que pode ver (o servidor recusa o resto com 403)
+    const load = async <T,>(allowed: boolean, fetcher: () => Promise<T[]>, apply: (data: T[]) => void) => {
+      if (!allowed) {
+        apply([]);
+        return;
+      }
+      try {
+        apply(await fetcher());
+      } catch (e) {
+        if (e instanceof SessionExpiredError) return;
+        console.error('Erro ao carregar dados do sistema:', e);
+        setServerError(e instanceof ApiError ? e.message : 'Não foi possível carregar os dados do servidor.');
+      }
+    };
+    await load(hasPermission('patients:view'), () => StorageService.getPatients(), setPatients);
+    await load(hasPermission('sessions:view'), () => StorageService.getSessions(), setSessions);
+    await load(hasPermission('appointments:view'), () => StorageService.getAppointments(), setAppointments);
+    await load(hasPermission('vault:view'), () => StorageService.getAllDigitalizedDocs(), setDocuments);
   };
 
   const [patientFormInitialTab, setPatientFormInitialTab] = useState<
@@ -283,6 +304,15 @@ function MainClinicApp() {
         onLayoutModeChange={handleLayoutModeChange}
       />
 
+      {serverError && (
+        <div role="alert" className="mx-3 sm:mx-6 mt-3 flex items-start justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+          <span>{serverError}</span>
+          <button type="button" onClick={() => setServerError(null)} className="font-bold text-rose-700 hover:text-rose-900 cursor-pointer">
+            Fechar
+          </button>
+        </div>
+      )}
+
       {/* Main Container */}
       <main className={containerClass}>
         {/* Guard for strict mode restrictions */}
@@ -306,6 +336,7 @@ function MainClinicApp() {
               >
                 Ver Matriz de Permissões
               </button>
+              {isDemoMode && (
               <button
                 type="button"
                 onClick={() => switchRole('administrador')}
@@ -314,6 +345,7 @@ function MainClinicApp() {
                 <span>Alternar para Administrador</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
+              )}
             </div>
           </div>
         ) : (
