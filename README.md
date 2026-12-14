@@ -6,6 +6,12 @@ Aplicação web e backend para gestão clínica de medicina e oxigenoterapia hip
 Para ler o manual passo a passo de como operar o sistema (cadastro, câmara, agendamento, scanner e faturamento) e a arquitetura técnica, consulte:
 👉 **[DOCUMENTACAO.md](DOCUMENTACAO.md)**
 
+## 🧭 Base de Conhecimento Técnica
+- [docs/ARQUITETURA.md](docs/ARQUITETURA.md) — mapa do código, modelo de dados, API, riscos e dívidas técnicas
+- [docs/adr/](docs/adr/) — decisões de arquitetura (ADR)
+- [CONTRIBUTING.md](CONTRIBUTING.md) — versionamento SemVer, branches e commits
+- [CHANGELOG.md](CHANGELOG.md) — histórico de versões
+
 ## 🚀 Início Rápido
 
 ### Backend (Quarkus + H2 Local / PostgreSQL)
