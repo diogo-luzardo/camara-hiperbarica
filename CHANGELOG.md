@@ -19,6 +19,7 @@ Regras de versionamento: [CONTRIBUTING.md](CONTRIBUTING.md).
 - Modo `cognito` (sistema real, padrão de produção) e modo `demo` (dados fictícios) no frontend; scripts `dev:server` e `build:demo`.
 - `GET /api/me`, `GET /api/auth/login`, `GET /api/auth/logout`.
 - Template CloudFormation do Cognito (`infra/cognito-user-pool.yaml`), manual do administrador e guia de acesso dos funcionários.
+- Roteiro de criação e proteção da conta AWS (`docs/operacao/conta-aws.md`).
 - 7 testes de segurança no backend e 13 no frontend.
 - Base de conhecimento técnica: `docs/ARQUITETURA.md`, `docs/adr/`, `CONTRIBUTING.md`, `CHANGELOG.md`, `CLAUDE.md`.
 - ADR 0001 (proposto): login com JWT + refresh token rotativo + 2FA TOTP.

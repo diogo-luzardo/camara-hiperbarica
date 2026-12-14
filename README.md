@@ -40,3 +40,4 @@ A API exige login: a coleção [`clinica_ohb_postman_collection.json`](clinica_o
 ## 🔐 Acesso dos funcionários
 - [Guia de acesso (funcionários)](docs/guia-acesso-funcionarios.md)
 - [Manual do administrador do Cognito](docs/operacao/cognito.md)
+- [Criação e proteção da conta AWS](docs/operacao/conta-aws.md)

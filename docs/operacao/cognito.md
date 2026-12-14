@@ -5,6 +5,8 @@ Guia para os funcionários: [../guia-acesso-funcionarios.md](../guia-acesso-func
 
 ## 1. Criar o user pool (uma vez por ambiente)
 
+Pré-requisito: conta AWS criada e protegida conforme [conta-aws.md](conta-aws.md).
+
 O template [infra/cognito-user-pool.yaml](../../infra/cognito-user-pool.yaml) cria o user pool (2FA obrigatório, senha de 12+ caracteres,
 só o admin cria contas), os 4 grupos, o app client do backend e a tela de login.
 
